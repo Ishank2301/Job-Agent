@@ -2,6 +2,9 @@
 
 # Job·Agent
 
+For memory-limited machines the Next.js build uses a single worker. In `frontend/`, run `npm ci` then `npm run build`. In `backend/`, install `python -m pip install -r requirements.dev.txt` and run `python -m pytest -q`. The production app also needs a database, OAuth configuration and a worker. Keep `DRY_RUN=true` for local testing.
+
+
 **The AI career agent with a human holding the keys.**
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)

@@ -11,6 +11,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Limit build workers on memory-constrained CI runners and laptops.
+  experimental: { cpus: 1 },
   // Don't advertise the framework version.
   poweredByHeader: false,
   // Enable gzip/brotli compression for responses.

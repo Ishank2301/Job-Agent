@@ -10,6 +10,8 @@ from app.services.resume_service import (
     tailor_resume,
 )
 
+database_session = Depends(get_db)
+
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
 
@@ -21,7 +23,7 @@ async def get_master_resume():
 @router.get("/application/{application_id}")
 async def get_resume_for_application(
     application_id: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = database_session,
 ):
     result = await db.execute(
         select(Resume).where(Resume.application_id == application_id)
@@ -58,7 +60,7 @@ async def get_resume_for_application(
 
 
 @router.post("/tailor")
-async def tailor(payload: TailorRequest, db: AsyncSession = Depends(get_db)):
+async def tailor(payload: TailorRequest, db: AsyncSession = database_session):
     try:
         version = await tailor_resume(db, payload.application_id)
         return version

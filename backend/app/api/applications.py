@@ -12,12 +12,14 @@ from app.schemas.application import (
 from app.services.agent_service import run_application_pipeline
 from app.services.state_machine import can_transition
 
+database_session = Depends(get_db)
+
 router = APIRouter(prefix="/applications", tags=["applications"])
 
 
 @router.post("", response_model=ApplicationRead)
 async def create_application(
-    payload: ApplicationCreate, db: AsyncSession = Depends(get_db)
+    payload: ApplicationCreate, db: AsyncSession = database_session
 ):
     job = await db.get(Job, payload.job_id)
 
@@ -42,7 +44,7 @@ async def create_application(
 
 
 @router.get("", response_model=list[ApplicationRead])
-async def list_applications(db: AsyncSession = Depends(get_db)):
+async def list_applications(db: AsyncSession = database_session):
     result = await db.execute(
         select(Application).order_by(Application.created_at.desc())
     )
@@ -53,7 +55,7 @@ async def list_applications(db: AsyncSession = Depends(get_db)):
 async def update_application_status(
     application_id: str,
     payload: ApplicationStatusUpdate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = database_session,
 ):
     application = await db.get(Application, application_id)
 
@@ -82,7 +84,7 @@ async def update_application_status(
 async def run_agent(
     application_id: str,
     background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = database_session,
 ):
     application = await db.get(Application, application_id)
 

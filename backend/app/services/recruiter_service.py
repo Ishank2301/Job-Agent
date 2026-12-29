@@ -122,7 +122,7 @@ async def find_company_domain(company_name: str) -> str | None:
         if domain:
             return domain
 
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         logger.warning("Domain search failed for %s: %s", company_name, exc)
 
     safe = re.sub(r"[^a-z0-9]", "", clean)
@@ -146,7 +146,7 @@ async def search_recruiter_linkedin(
 
         return await asyncio.to_thread(parse_duckduckgo_linkedin_result, response.text)
 
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         logger.warning("LinkedIn recruiter search failed: %s", exc)
         return None, None
 

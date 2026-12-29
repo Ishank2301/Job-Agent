@@ -100,9 +100,8 @@ async def scrape_jobspy_site(site: str, title: str, location: str) -> list[Unifi
     def _blocking_scrape():
         glassdoor_location = location
 
-        if site == "glassdoor":
-            if "," not in location and location.lower() not in {"remote", "india"}:
-                glassdoor_location = f"{location}, {settings.INDEED_COUNTRY}"
+        if site == "glassdoor" and "," not in location and location.lower() not in {"remote", "india"}:
+            glassdoor_location = f"{location}, {settings.INDEED_COUNTRY}"
 
         return scrape_jobs(
             site_name=[site],
@@ -142,6 +141,8 @@ async def scrape_all_jobs() -> list[UnifiedJob]:
                 break
 
             for site in settings.scraper_sites_list:
+                if len(all_jobs) >= settings.MAX_JOBS_PER_RUN:
+                    return all_jobs
                 try:
                     logger.info("Scraping %s for %s in %s", site, title, location)
 
@@ -165,13 +166,7 @@ async def scrape_all_jobs() -> list[UnifiedJob]:
                         if len(all_jobs) >= settings.MAX_JOBS_PER_RUN:
                             break
 
-                except Exception as exc:
-                    logger.error(
-                        "Source %s failed for %s in %s: %s",
-                        site,
-                        title,
-                        location,
-                        exc,
-                    )
+                except Exception:
+                    logger.exception("Source %s failed for %s in %s", site, title, location)
 
     return all_jobs

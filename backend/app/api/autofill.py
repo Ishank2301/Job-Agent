@@ -8,6 +8,8 @@ from app.db.session import get_db
 from app.models import AutofillSession
 from app.schemas.autofill import AutofillSessionCreate, AutofillSessionRead
 
+database_session = Depends(get_db)
+
 router = APIRouter(prefix="/autofill", tags=["autofill"])
 
 
@@ -23,7 +25,7 @@ def detect_provider(url: str) -> str | None:
 
 @router.post("/sessions", response_model=AutofillSessionRead, status_code=202)
 async def create_autofill_session(
-    payload: AutofillSessionCreate, db: AsyncSession = Depends(get_db)
+    payload: AutofillSessionCreate, db: AsyncSession = database_session
 ):
     provider = detect_provider(payload.url)
 
@@ -50,7 +52,7 @@ async def create_autofill_session(
 
 
 @router.get("/confirmations/{session_id}", response_model=AutofillSessionRead)
-async def get_confirmation(session_id: str, db: AsyncSession = Depends(get_db)):
+async def get_confirmation(session_id: str, db: AsyncSession = database_session):
     result = await db.execute(
         select(AutofillSession).where(AutofillSession.id == session_id)
     )
@@ -63,7 +65,7 @@ async def get_confirmation(session_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/confirmations/{session_id}/approve", response_model=AutofillSessionRead)
-async def approve_confirmation(session_id: str, db: AsyncSession = Depends(get_db)):
+async def approve_confirmation(session_id: str, db: AsyncSession = database_session):
     result = await db.execute(
         select(AutofillSession).where(AutofillSession.id == session_id)
     )

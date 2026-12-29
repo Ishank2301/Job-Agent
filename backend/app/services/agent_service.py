@@ -3,7 +3,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Application, ApplicationStatus, Job, Recruiter
+from app.models import Application, Job, Recruiter
 from app.services import email_service, recruiter_service, resume_service
 
 logger = logging.getLogger(__name__)
@@ -58,19 +58,19 @@ async def run_application_pipeline(db: AsyncSession, application_id: str) -> dic
     try:
         await resume_service.tailor_resume(db, application_id)
         result["resume_tailored"] = True
-    except Exception as exc:
-        logger.error("Resume tailoring failed: %s", exc)
+    except Exception:
+        await db.rollback()
+        logger.exception("Resume tailoring failed")
 
-    if application.status == ApplicationStatus.SAVED:
-        application.status = ApplicationStatus.APPLIED
-
+    # Preparing a draft does not mean the user has submitted an application.
     await db.commit()
 
     if recruiter_email:
         try:
             await email_service.create_email_draft(db, application_id)
             result["email_draft_created"] = True
-        except Exception as exc:
-            logger.error("Email draft failed: %s", exc)
+        except Exception:
+            await db.rollback()
+            logger.exception("Email draft failed")
 
     return result

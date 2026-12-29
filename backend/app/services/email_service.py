@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -59,7 +59,7 @@ async def set_runtime_setting(db: AsyncSession, key: str, value) -> None:
 
 
 async def emails_sent_today(db: AsyncSession, dry_run: bool) -> int:
-    now = datetime.utcnow()
+    now = datetime.now(UTC).replace(tzinfo=None)
     start_of_today = datetime(now.year, now.month, now.day)
     start_of_next_day = start_of_today + timedelta(days=1)
 
@@ -155,7 +155,7 @@ Return JSON:
             "subject", f"Referral Request — {job.title} at {job.company}"
         )
         body = parsed.get("body", "")
-    except Exception:
+    except (ValueError, TypeError, AttributeError):
         subject = f"Referral Request — {job.title} at {job.company}"
         body = raw
 
@@ -217,7 +217,7 @@ async def send_approved_email(db: AsyncSession, draft_id: str) -> EmailDraft:
 
     if dry_run:
         draft.status = EmailDraftStatus.DRY_RUN
-        draft.sent_at = datetime.utcnow()
+        draft.sent_at = datetime.now(UTC).replace(tzinfo=None)
 
         log = EmailLog(
             email_draft_id=draft.id,
@@ -258,7 +258,7 @@ async def send_approved_email(db: AsyncSession, draft_id: str) -> EmailDraft:
         )
 
         draft.status = EmailDraftStatus.SENT
-        draft.sent_at = datetime.utcnow()
+        draft.sent_at = datetime.now(UTC).replace(tzinfo=None)
         draft.dry_run = False
 
         log = EmailLog(

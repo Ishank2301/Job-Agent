@@ -1,11 +1,14 @@
 from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models import Job
 from app.schemas.job import JobRead
 from app.services.job_scraper_service import scrape_all_jobs
+
+database_session = Depends(get_db)
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -18,32 +21,11 @@ async def persist_scraped_jobs() -> None:
     if not jobs:
         return
 
-
-        existing_external_ids = {row[0] for row in existing_external_ids_result.all()}
-
-        for job in jobs:
-            if job.url in existing_urls or job.external_id in existing_external_ids:
-                continue
-
-            # ⚡ Bolt: Add to set to prevent duplicates within the scraped batch itself
-            existing_urls.add(job.url)
-            existing_external_ids.add(job.external_id)
-
-            db.add(
-                Job(
-                    external_id=job.external_id,
-                    title=job.title,
-                    company=job.company,
-                    location=job.location,
-                    url=job.url,
-                    source=job.source,
-                    description=job.description,
-                    salary=job.salary,
-                    skills=job.skills,
-                    date_posted=job.date_posted,
-                )
-            )
-
+    # Both the external ID and the case-insensitive URL are unique in Postgres.
+    # A single insert handles duplicates within a batch and concurrent scrapes.
+    rows = [job.model_dump() for job in jobs]
+    async with AsyncSessionLocal() as db:
+        await db.execute(insert(Job).values(rows).on_conflict_do_nothing())
         await db.commit()
 
 
@@ -54,6 +36,6 @@ async def trigger_scrape(background_tasks: BackgroundTasks):
 
 
 @router.get("", response_model=list[JobRead])
-async def list_jobs(db: AsyncSession = Depends(get_db)):
+async def list_jobs(db: AsyncSession = database_session):
     result = await db.execute(select(Job).order_by(Job.scraped_at.desc()).limit(200))
     return result.scalars().all()

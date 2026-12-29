@@ -212,7 +212,7 @@ Return tailored resume JSON only.
 
     try:
         tailored = llm_service.extract_json(raw_response)
-    except Exception:
+    except (ValueError, TypeError):
         logger.warning("LLM returned invalid JSON. Using base resume.")
         tailored = resume.base_resume
 
@@ -220,19 +220,16 @@ Return tailored resume JSON only.
 
     ats_result = ats_service.score_resume(safe_tailored, job.description)
 
-    resume.tailored_resume = safe_tailored
-
-    # ⚡ Bolt: Used SQL count instead of fetching all ResumeVersion rows into memory.
-    # Impact: Reduces memory usage and database transfer payload for resumes with many versions.
-    version_count_result = await db.execute(
-        select(func.count(ResumeVersion.id)).where(ResumeVersion.resume_id == resume.id)
+    # Serialize version allocation per resume after model generation.
+    await db.execute(select(Resume.id).where(Resume.id == resume.id).with_for_update())
+    latest = await db.scalar(
+        select(func.max(ResumeVersion.version)).where(ResumeVersion.resume_id == resume.id)
     )
-
-
+    resume.tailored_resume = safe_tailored
 
     version = ResumeVersion(
         resume_id=resume.id,
-        version=version_count + 1,
+        version=(latest or 0) + 1,
         content=safe_tailored,
         ats_score=ats_result["score"],
     )

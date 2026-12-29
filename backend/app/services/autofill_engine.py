@@ -1,13 +1,14 @@
 import asyncio
 import logging
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, async_playwright
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -169,7 +170,7 @@ class AutofillEngine:
         if confirmation_url:
             session.confirmation_url = confirmation_url
 
-        session.updated_at = datetime.utcnow()
+        session.updated_at = datetime.now(UTC).replace(tzinfo=None)
 
         await self.db.commit()
 
@@ -180,8 +181,8 @@ class AutofillEngine:
             try:
                 await locator.wait_for(state="visible", timeout=750)
                 return locator
-            except Exception:
-                continue
+            except PlaywrightError:
+                logger.debug("No matching visible field", exc_info=True)
 
         return None
 
@@ -192,8 +193,8 @@ class AutofillEngine:
             try:
                 await locator.wait_for(state="visible", timeout=750)
                 return locator
-            except Exception:
-                continue
+            except PlaywrightError:
+                logger.debug("No matching visible field", exc_info=True)
 
         return None
 
@@ -217,7 +218,7 @@ class AutofillEngine:
                 await locator.fill(str(value))
                 logger.info("Filled field %s using selector", field)
                 return True
-            except Exception as exc:
+            except PlaywrightError as exc:
                 logger.warning("Could not fill field %s using selector: %s", field, exc)
 
         labels = LABEL_MAPPINGS.get(field, [])
@@ -228,7 +229,7 @@ class AutofillEngine:
                 await locator.fill(str(value))
                 logger.info("Filled field %s using label", field)
                 return True
-            except Exception as exc:
+            except PlaywrightError as exc:
                 logger.warning("Could not fill field %s using label: %s", field, exc)
 
         return False
@@ -258,7 +259,7 @@ class AutofillEngine:
             await locator.set_input_files(str(path))
             logger.info("Uploaded resume: %s", resume_path)
             return True
-        except Exception as exc:
+        except PlaywrightError as exc:
             logger.warning("Resume upload failed: %s", exc)
             return False
 
@@ -315,7 +316,7 @@ class AutofillEngine:
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 await client.post(settings.AUTOFILL_WEBHOOK_URL, json=payload)
-        except Exception as exc:
+        except httpx.HTTPError as exc:
             logger.error("Autofill webhook failed: %s", exc)
 
     async def _wait_for_confirmation(self, session_id: str) -> bool:
@@ -335,7 +336,7 @@ class AutofillEngine:
                             == AutofillState.CONFIRMATION_APPROVED.value
                         ):
                             return True
-                except Exception as exc:
+                except (ValueError, httpx.HTTPError) as exc:
                     logger.warning("Confirmation polling failed: %s", exc)
 
                 await asyncio.sleep(settings.AUTOFILL_POLL_SECONDS)
@@ -415,13 +416,13 @@ class AutofillEngine:
 
             return session
 
-        except Exception as exc:
-            logger.exception("Autofill engine failed: %s", exc)
+        except Exception:
+            logger.exception("Autofill engine failed")
 
             try:
                 await self._set_status(session, AutofillState.FAILED)
             except Exception:
-                pass
+                logger.exception("Could not record failed autofill status")
 
             await context.close()
             await browser.close()
@@ -437,12 +438,13 @@ async def close_active_browser(session_id: str) -> bool:
     if session_id not in ACTIVE_BROWSERS:
         return False
 
-    playwright, browser, context, page = ACTIVE_BROWSERS.pop(session_id)
+    playwright, browser, context, _page = ACTIVE_BROWSERS.pop(session_id)
 
     try:
         await context.close()
         await browser.close()
         await playwright.stop()
         return True
-    except Exception:
+    except PlaywrightError:
+        logger.exception("Browser cleanup failed")
         return False

@@ -7,6 +7,8 @@ from app.db.session import get_db
 from app.models import UserProfile
 from app.schemas.profile import UserProfileIn, UserProfileOut
 
+database_session = Depends(get_db)
+
 router = APIRouter(prefix="/profile", tags=["profile"])
 
 EMAIL_RE_STRICT = ("@", ".")
@@ -26,7 +28,7 @@ def _out(profile: UserProfile) -> UserProfileOut:
 
 
 @router.get("", response_model=UserProfileOut)
-async def get_profile(email: str, db: AsyncSession = Depends(get_db)):
+async def get_profile(email: str, db: AsyncSession = database_session):
     email = email.strip().lower()
     profile = await db.scalar(select(UserProfile).where(UserProfile.email == email))
     if not profile:
@@ -35,7 +37,7 @@ async def get_profile(email: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.put("", response_model=UserProfileOut)
-async def upsert_profile(payload: UserProfileIn, db: AsyncSession = Depends(get_db)):
+async def upsert_profile(payload: UserProfileIn, db: AsyncSession = database_session):
     email = payload.email.strip().lower()
     if len(email) > 320 or not all(c in email for c in EMAIL_RE_STRICT):
         raise HTTPException(status_code=422, detail="Invalid email address")

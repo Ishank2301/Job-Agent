@@ -9,13 +9,15 @@ from app.db.session import get_db
 from app.models import NewsletterSubscriber
 from app.schemas.newsletter import NewsletterSubscribeIn, NewsletterSubscribeOut
 
+database_session = Depends(get_db)
+
 router = APIRouter(prefix="/newsletter", tags=["newsletter"])
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
 @router.post("/subscribe", response_model=NewsletterSubscribeOut)
-async def subscribe(payload: NewsletterSubscribeIn, db: AsyncSession = Depends(get_db)):
+async def subscribe(payload: NewsletterSubscribeIn, db: AsyncSession = database_session):
     """Store a newsletter opt-in. Idempotent — re-subscribing is a no-op."""
     email = payload.email.strip().lower()
 

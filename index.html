@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Résumé keyword match</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#182640;font:16px/1.5 system-ui}
+main{margin:auto;padding:42px 5vw;max-width:1120px}header{display:flex;justify-content:space-between;font-weight:700;border-bottom:1px solid #cbd3e3;padding-bottom:18px}
+a{color:#3149af}h1{font-size:clamp(34px,4vw,56px);line-height:1.1;margin:36px 0 16px;letter-spacing:-.04em}h2{font-size:19px;margin:18px 0 8px}p{color:#465575;max-width:78ch}
+section{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin:28px 0}article{padding:clamp(17px,3vw,32px);background:white;border:1px solid #dce1ec;border-radius:16px;min-width:0}
+label{display:block;font-weight:640}textarea,select,button{font:inherit;padding:11px;border-radius:9px;border:1px solid #b9c4d9;max-width:100%;color:inherit}textarea,select{display:block;margin:7px 0 14px;width:100%}textarea{resize:vertical}
+button{background:#3149af;border-color:transparent;color:white;font-weight:650;cursor:pointer;margin:4px 6px 4px 0}button+button{background:#edf0f6;color:#303a5b}
+output{font-size:clamp(28px,4vw,46px);display:block;font-weight:720;color:#3149af;line-height:1.2;overflow-wrap:anywhere}
+pre{background:#101a34;color:#ddedff;padding:16px;border-radius:10px;overflow:auto;max-height:440px;white-space:pre-wrap;overflow-wrap:anywhere}
+span{margin:4px;padding:4px 10px;display:inline-block;border-radius:7px;background:#e1f5ee;color:#075f46;overflow-wrap:anywhere;max-width:100%}#missing span{background:#fff0d6;color:#814208}small{color:#43536d}button:hover{filter:brightness(.93)}@media(max-width:720px){main{padding-top:24px}section{grid-template-columns:1fr;gap:14px}h1{margin-top:28px}}
+</style>
+<main><header>Job · Agent<a href="https://github.com/Ishank2301/Job-Agent">Source code ↗</a></header>
+<h1>Résumé keyword match</h1><p>Compare a job description with your résumé. This score measures text overlap. It does not predict hiring decisions or submit applications.</p><section><article>
+<label for="job">Job description</label><textarea id="job" rows="3" maxlength="12000">Python, SQL, machine learning, Docker, pandas</textarea>
+<label for="summary">Summary</label><textarea id="summary" rows="2" maxlength="4000">Machine learning engineer building Python tools</textarea>
+<label for="skills">Skills</label><textarea id="skills" rows="2" maxlength="4000">Python, SQL, pandas</textarea>
+<label for="experience">Experience and projects</label><textarea id="experience" rows="3" maxlength="12000">Built a Python data pipeline with pandas and SQL.</textarea>
+<button id="run">Compare</button><button id="reset">Restore example</button>
+</article><article aria-live="polite"><small>WEIGHTED OVERLAP</small><output id="score"></output>
+<h2>Matched terms</h2><div id="found"></div><h2>Missing terms</h2><div id="missing"></div>
+<h2>How it works</h2><p>Each job term earns three points in the summary, three in skills, and one in experience or projects. Job Agent caps the result at 95. Common words also count.</p>
+<small>Use terms that accurately describe your work. Text stays in this tab. No signup, storage or cloud model is involved.</small>
+</article></section></main><script type="module" src="./app.js"></script></html>

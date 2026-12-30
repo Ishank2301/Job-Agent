@@ -2,7 +2,14 @@
 
 # Job·Agent
 
-**[Live Demo](https://ishank2301.github.io/Job-Agent/)** · Compare résumé sections with a job description in your browser. No credentials are required. Run `python -m http.server 8000 --directory demo` to preview and `node test_demo.mjs` on Node 24 to test. Scraping, account management, email and background workers require the full installation.
+**[Live Demo](https://ishank-job-match.vercel.app/) · [API health](https://ishank-job-match.vercel.app/api/health)**
+
+The API runs the repository’s Python ATS scorer on pasted sections. No applications, background workers, accounts or email are active. The hosted service saves only daily usage counts in PostgreSQL. Use non-sensitive inputs. From `hosted/`, run `python -m pip install -r requirements.txt`, set a dedicated server-side `DATABASE_URL` with TLS and run `python -m uvicorn main:app`. Deploy this directory to Vercel as FastAPI with an isolated database per environment.
+
+### Offline edition and local stack
+
+
+**[Original offline edition](https://ishank2301.github.io/Job-Agent/)** · Compare résumé sections with a job description in your browser. No credentials are required. Run `python -m http.server 8000 --directory demo` to preview and `node test_demo.mjs` on Node 24 to test. Scraping, account management, email and background workers require the full installation.
 
 
 For memory-limited machines the Next.js build uses a single worker. In `frontend/`, run `npm ci` then `npm run build`. In `backend/`, install `python -m pip install -r requirements.dev.txt` and run `python -m pytest -q`. The production app also needs a database, OAuth configuration and a worker. Keep `DRY_RUN=true` for local testing.

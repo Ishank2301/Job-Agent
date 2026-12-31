@@ -38,6 +38,15 @@ DRY_RUN=true by default · zero auto-submits · nothing sends without your click
 
 ---
 
+## Next-stage engineering plan
+
+[Engineering roadmap](ROADMAP.md) · Planned work and release checks
+
+1. **Harden** — Keep scoring consistent and require approval for consequential actions.
+2. **Deliver** — Gate releases on migrations, workspace isolation and worker readiness.
+3. **Measure** — Measure discovery yield, ranking quality and generation cost.
+4. **Expand** — Add an ATS adapter and a reviewable discovery feedback loop.
+
 ## Why it's different
 
 Job agents fail when they act without permission. Job·Agent is architected so it **can't**:
@@ -124,14 +133,17 @@ Read more: [docs/SECURITY.md](docs/SECURITY.md)
 
 ## Quickstart
 
+Start each shell example from the repository root. Run a local PostgreSQL server for the backend or use the Compose setup below. Choose a dedicated test database.
+
 ### 1. Backend
 
 ```bash
-cp .env.example .env          # fill in DATABASE_URL, LLM keys (or use Ollama)
+cp .env.example backend/.env  # configure the backend database and keep DRY_RUN=true
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-alembic upgrade head
-uvicorn app.main:app --reload --app-dir backend
+cd backend
+python -m pip install -r requirements.dev.txt
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload
 ```
 
 Health check: `curl http://127.0.0.1:8000/health`
@@ -156,7 +168,8 @@ npm run dev                   # http://localhost:3000
 ### 4. Docker (backend stack)
 
 ```bash
-docker compose up --build     # postgres + backend (migrations auto-run) + worker
+cp .env.example .env          # first setup only, keep DRY_RUN=true
+docker compose up --build     # PostgreSQL, API migrations and worker
 ```
 
 ## Environment variables
@@ -215,8 +228,8 @@ All routes are mounted under `/api/v1` (interactive docs at `/docs` when the bac
 ## Testing & CI
 
 ```bash
-cd backend && pytest -q          # state machine, email caps, ATS, smoke
-cd frontend && npm run lint && npm run build
+(cd backend && python -m ruff check app tests && python -m pytest -q)
+(cd frontend && npm run lint && npm run build)
 ```
 
 GitHub Actions runs backend lint + tests, frontend lint + build, and Docker image builds on every push to `main`.
@@ -247,7 +260,7 @@ Job-Agent/
 └─ docs/               authentication, deployment (SSL), security
 ```
 
-## Roadmap
+## Product backlog
 
 - [ ] Stripe billing for Pro/Max tiers (plan selection is currently stored locally)
 - [ ] Email digest of overnight discovery runs

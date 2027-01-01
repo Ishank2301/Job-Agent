@@ -1,13 +1,18 @@
 import asyncio
 import hashlib
 import logging
+from urllib.parse import urlsplit
 
 from jobspy import scrape_jobs
+from requests.exceptions import ConnectionError as NetworkError
+from requests.exceptions import HTTPError, Timeout
 
 from app.core.config import settings
 from app.schemas.job import UnifiedJob
 
 logger = logging.getLogger(__name__)
+
+PROVIDER_DEADLINE = 40.0
 
 TECH_KEYWORDS = [
     "python",
@@ -70,12 +75,19 @@ def map_row_to_unified_job(row: dict) -> UnifiedJob | None:
     source = clean(row.get("site"))
     url = clean(row.get("job_url"))
 
-    if not title or not company or not url:
+    parsed = urlsplit(url)
+    if (
+        not title
+        or not company
+        or not source
+        or parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+    ):
         return None
 
     date_posted = row.get("date_posted")
 
-    if hasattr(date_posted, "isoformat"):
+    if clean(date_posted) and hasattr(date_posted, "isoformat"):
         posted = date_posted
     else:
         posted = None
@@ -100,7 +112,11 @@ async def scrape_jobspy_site(site: str, title: str, location: str) -> list[Unifi
     def _blocking_scrape():
         glassdoor_location = location
 
-        if site == "glassdoor" and "," not in location and location.lower() not in {"remote", "india"}:
+        if (
+            site == "glassdoor"
+            and "," not in location
+            and location.lower() not in {"remote", "india"}
+        ):
             glassdoor_location = f"{location}, {settings.INDEED_COUNTRY}"
 
         return scrape_jobs(
@@ -115,19 +131,48 @@ async def scrape_jobspy_site(site: str, title: str, location: str) -> list[Unifi
             verbose=0,
         )
 
-    df = await asyncio.to_thread(_blocking_scrape)
+    # A deadline covers both attempts. Do not queue a second thread on timeout.
+    async def fetch():
+        for attempt in range(2):
+            try:
+                return await asyncio.to_thread(_blocking_scrape)
+            except (
+                NetworkError,
+                Timeout,
+                ConnectionError,
+                TimeoutError,
+                HTTPError,
+            ) as exc:
+                if isinstance(exc, HTTPError) and getattr(
+                    exc.response, "status_code", None
+                ) not in {429, 500, 502, 503, 504}:
+                    raise
+                if attempt:
+                    raise
+                await asyncio.sleep(0.2)
 
-    if df is None or df.empty:
+    df = await asyncio.wait_for(fetch(), timeout=PROVIDER_DEADLINE)
+    if df is None or not hasattr(df, "empty"):
+        raise ValueError("Provider returned no result frame")
+    if df.empty:
+        logger.info("Source %s returned an empty search", site)
         return []
 
     jobs: list[UnifiedJob] = []
-
+    malformed = 0
     for row in df.to_dict(orient="records"):
-        job = map_row_to_unified_job(row)
-
+        try:
+            job = map_row_to_unified_job(row) if isinstance(row, dict) else None
+        except (TypeError, ValueError):
+            job = None
         if job:
             jobs.append(job)
-
+        else:
+            malformed += 1
+    if malformed:
+        logger.warning("Source %s returned %d malformed rows", site, malformed)
+    if not jobs:
+        raise ValueError("All provider rows were malformed")
     return jobs
 
 
@@ -148,25 +193,21 @@ async def scrape_all_jobs() -> list[UnifiedJob]:
 
                     jobs = await scrape_jobspy_site(site, title, location)
 
-                    if not jobs:
-                        logger.warning(
-                            "Source %s returned zero jobs for %s in %s",
-                            site,
-                            title,
-                            location,
-                        )
-
                     for job in jobs:
-                        if job.external_id in seen:
+                        # The database enforces a case-insensitive URL. Keep
+                        # the original spelling and source of the first result.
+                        key = job.url.casefold()
+                        if key in seen:
                             continue
-
-                        seen.add(job.external_id)
+                        seen.add(key)
                         all_jobs.append(job)
 
                         if len(all_jobs) >= settings.MAX_JOBS_PER_RUN:
                             break
 
                 except Exception:
-                    logger.exception("Source %s failed for %s in %s", site, title, location)
+                    logger.exception(
+                        "Source %s failed for %s in %s", site, title, location
+                    )
 
     return all_jobs

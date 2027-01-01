@@ -4,7 +4,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 import aiosmtplib
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -179,7 +179,7 @@ Return JSON:
 
 
 async def approve_email_draft(db: AsyncSession, draft_id: str) -> EmailDraft:
-    draft = await db.get(EmailDraft, draft_id)
+    draft = await db.get(EmailDraft, draft_id, with_for_update=True, populate_existing=True)
 
     if not draft:
         raise ValueError("Email draft not found")
@@ -195,7 +195,7 @@ async def approve_email_draft(db: AsyncSession, draft_id: str) -> EmailDraft:
 
 
 async def send_approved_email(db: AsyncSession, draft_id: str) -> EmailDraft:
-    draft = await db.get(EmailDraft, draft_id)
+    draft = await db.get(EmailDraft, draft_id, with_for_update=True, populate_existing=True)
 
     if not draft:
         raise ValueError("Email draft not found")
@@ -203,11 +203,14 @@ async def send_approved_email(db: AsyncSession, draft_id: str) -> EmailDraft:
     if draft.status != EmailDraftStatus.APPROVED:
         raise ValueError("Only APPROVED drafts can be sent")
 
+    # Serialize cap checks across drafts until the usage log commits.
+    await db.execute(text("SELECT pg_advisory_xact_lock(73451201)"))
     dry_run = bool(await get_runtime_setting(db, "dry_run", settings.DRY_RUN))
     max_emails = int(
         await get_runtime_setting(db, "max_emails_per_day", settings.MAX_EMAILS_PER_DAY)
     )
 
+    dry_run = dry_run or draft.dry_run
     sent_today = await emails_sent_today(db, dry_run)
 
     if sent_today >= max_emails:
@@ -232,7 +235,7 @@ async def send_approved_email(db: AsyncSession, draft_id: str) -> EmailDraft:
         await db.commit()
         await db.refresh(draft)
 
-        logger.info("[DRY RUN] Would send email to %s", draft.to_email)
+        logger.info("Dry run recorded without sending email")
 
         return draft
 

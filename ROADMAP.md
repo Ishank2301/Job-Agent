@@ -10,11 +10,13 @@ The tasks below are proposed work. Complete each phase’s checks before expandi
 
 Keep scoring consistent and require approval for consequential actions.
 
-- [ ] Generate `hosted/ats_service.py` from `backend/app/services/ats_service.py` at release time or replace the duplicate with a shared package. Add parity tests for empty text, repeated terms, Unicode, missing sections and the score ceiling.
-- [ ] Preserve explicit approval, daily caps and dry runs in the email and application state machines. Add duplicate-worker tests around `backend/app/workers/autofill_worker.py` and enforce one claim per session. A restarted or headless worker must stop before final submission.
-- [ ] In `backend/app/services/job_scraper_service.py`, separate a valid empty search from provider errors and malformed rows. Add provider deadlines, bounded retry for transient failures and deterministic deduplication. Keep the original source link.
+- [x] Generate `hosted/ats_service.py` from `backend/app/services/ats_service.py` at release time or replace the duplicate with a shared package. Add parity tests for empty text, repeated terms, Unicode, missing sections and the score ceiling.
+- [x] Preserve explicit approval, daily caps and dry runs in the email and application state machines. Add duplicate-worker tests around `backend/app/workers/autofill_worker.py` and enforce one claim per session. A restarted or headless worker must stop before final submission.
+- [x] In `backend/app/services/job_scraper_service.py`, separate a valid empty search from provider errors and malformed rows. Add provider deadlines, bounded retry for transient failures and deterministic deduplication. Keep the original source link.
 
 **Acceptance check** — Both scorers produce the same matched and missing terms. Replaying a queued task twice creates one session, sends no email in dry run and never submits a form. A provider failure does not hide another provider’s results.
+
+**Phase 1 verification** — Ruff and 17 backend tests passed, including two concurrent workers in a disposable PostgreSQL schema. Set TEST_WORKER_DATABASE_URL to an isolated postgresql+asyncpg URL to include that test. Chrome verified the deployed scoring endpoint and rendered the expected matched and missing terms. The tests use no external application or mail providers.
 
 ## Phase 2 · Production infrastructure and CI/CD
 

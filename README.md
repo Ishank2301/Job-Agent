@@ -4,7 +4,9 @@
 
 **[Live Demo](https://ishank-job-match.vercel.app/) · [API health](https://ishank-job-match.vercel.app/api/health)**
 
-The API runs the repository’s Python ATS scorer on pasted sections. No applications, background workers, accounts or email are active. The hosted service saves only daily usage counts in PostgreSQL. Use non-sensitive inputs. From `hosted/`, run `python -m pip install -r requirements.txt`, set a dedicated server-side `DATABASE_URL` with TLS and run `python -m uvicorn main:app`. Deploy this directory to Vercel as FastAPI with an isolated database per environment.
+The API runs the repository’s Python ATS scorer on pasted sections. No applications, background workers, accounts or email are active. The hosted service saves only daily usage counts in PostgreSQL. Use non-sensitive inputs. From `hosted/`, run `python -m pip install -r requirements.txt`, set a dedicated server-side `DATABASE_URL` with TLS and run `python -m uvicorn main:app`. From the repository root, run `python build_hosted.py ../job-release` with a fresh output directory. Deploy that directory to Vercel as FastAPI with an isolated database per environment. The builder copies the backend scorer into the bundle. The adapter in the source tree is for local development only.
+
+A worker claims one pending session before opening a browser. Interrupted sessions stay out of the queue for manual review. Headless runs stop before submission. A dry-run draft remains a dry run even if the global setting later changes. Search providers have a 40-second wait budget and one retry for transient failures. The underlying synchronous request may finish later.
 
 ### Offline edition and local stack
 

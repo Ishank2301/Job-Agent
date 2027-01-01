@@ -7,27 +7,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.models import AutofillSession
 from app.schemas.autofill import AutofillSessionCreate, AutofillSessionRead
+from app.services.provider_url import application_provider
 
 database_session = Depends(get_db)
 
 router = APIRouter(prefix="/autofill", tags=["autofill"])
 
 
-def detect_provider(url: str) -> str | None:
-    if "greenhouse.io" in url:
-        return "greenhouse"
-
-    if "lever.co" in url:
-        return "lever"
-
-    return None
-
-
 @router.post("/sessions", response_model=AutofillSessionRead, status_code=202)
 async def create_autofill_session(
     payload: AutofillSessionCreate, db: AsyncSession = database_session
 ):
-    provider = detect_provider(payload.url)
+    provider = application_provider(str(payload.url))
 
     if not provider:
         raise HTTPException(

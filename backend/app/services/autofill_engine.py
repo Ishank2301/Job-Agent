@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 from playwright.async_api import Error as PlaywrightError
@@ -14,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models import AutofillSession
+from app.services.provider_url import application_provider
 
 logger = logging.getLogger(__name__)
 
@@ -131,15 +131,8 @@ LABEL_MAPPINGS: dict[str, list[str]] = {
 
 
 def detect_provider(url: str) -> AutofillProvider | None:
-    host = urlparse(url).netloc.lower()
-
-    if "greenhouse.io" in host:
-        return AutofillProvider.GREENHOUSE
-
-    if "lever.co" in host:
-        return AutofillProvider.LEVER
-
-    return None
+    provider = application_provider(url)
+    return AutofillProvider(provider) if provider else None
 
 
 class AutofillEngine:
@@ -369,6 +362,8 @@ class AutofillEngine:
         try:
             await page.goto(session.url, timeout=60000, wait_until="domcontentloaded")
 
+            if detect_provider(page.url) != provider:
+                raise ValueError("Unsupported application redirect")
             await self._fill_form(
                 page=page,
                 provider=provider,

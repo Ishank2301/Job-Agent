@@ -18,6 +18,7 @@ async def process_pending_session() -> bool:
             .where(AutofillSession.status == AutofillState.PENDING.value)
             .order_by(AutofillSession.created_at.asc())
             .limit(1)
+            .with_for_update(skip_locked=True)
         )
 
         session = result.scalar_one_or_none()
@@ -25,6 +26,11 @@ async def process_pending_session() -> bool:
         if not session:
             return False
 
+        # Claim under the row lock and release it before opening the browser.
+        # Restarted workers only accept PENDING, never a partially filled form.
+        session.status = AutofillState.FILLING.value
+        session_id = session.id
+        await db.commit()
         engine = AutofillEngine(db)
 
         try:
@@ -32,7 +38,11 @@ async def process_pending_session() -> bool:
             await engine.run(session)
             await db.commit()
         except Exception:
-            logger.exception("Autofill worker failed for session %s", session.id)
+            logger.exception("Autofill worker failed for session %s", session_id)
+            await db.rollback()
+            session = await db.get(AutofillSession, session_id, with_for_update=True)
+            if session is None or session.status != AutofillState.FILLING.value:
+                return True
 
             session.status = AutofillState.FAILED.value
             await db.commit()

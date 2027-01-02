@@ -22,11 +22,13 @@ Keep scoring consistent and require approval for consequential actions.
 
 Gate releases on migrations, workspace isolation and worker readiness.
 
-- [ ] Split `backend/Dockerfile.backend` and `backend/Dockerfile.worker` into dependency and non-root runtime stages. In `docker-compose.yml`, replace the worker’s service-start dependency with a database-backed API readiness check after migrations. Keep interactive browser sessions on an authorized user-controlled host.
-- [ ] Extend `.github/workflows/ci.yml` beyond existing Ruff, pytest, frontend lint/build and container jobs. Run `node test_demo.mjs`, apply migrations to disposable PostgreSQL and exercise the hosted scoring route and two synthetic workspaces.
-- [ ] Before exposing accounts, enforce OAuth and per-user authorization in the API. Plan a Vercel client, a Railway API with a scoped worker and private PostgreSQL. Keep stage-specific secrets and exact origins. Roll back the API and worker together while retaining a compatible schema.
+- [x] Split `backend/Dockerfile.backend` and `backend/Dockerfile.worker` into dependency and non-root runtime stages. In `docker-compose.yml`, replace the worker’s service-start dependency with a database-backed API readiness check after migrations. Keep interactive browser sessions on an authorized user-controlled host.
+- [x] Extend `.github/workflows/ci.yml` beyond existing Ruff, pytest, frontend lint/build and container jobs. Run `node test_demo.mjs`, apply migrations to disposable PostgreSQL and exercise the hosted scoring route and two synthetic workspaces.
+- [x] Before exposing accounts, enforce OAuth and per-user authorization in the API. Plan a Vercel client, a Railway API with a scoped worker and private PostgreSQL. Keep stage-specific secrets and exact origins. Roll back the API and worker together while retaining a compatible schema.
 
 **Acceptance check** — A clean Compose launch waits for the database. Two test users cannot access each other’s saved jobs or résumés. A worker restart during migration leaves pending items intact.
+
+**Phase 2 verification** — The two-workspace migration gate detected a missing job timestamp. Revision 0005 preserves creation times and backfills scrape times. The hosted scoring route and both synthetic workspaces passed CI. Real OAuth account provisioning remains a separate operator step.
 
 ## Phase 3 · Observability and benchmarking
 

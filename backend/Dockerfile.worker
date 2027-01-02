@@ -4,12 +4,12 @@ COPY requirements.backend.txt requirements.worker.txt ./
 RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r requirements.worker.txt
 
 FROM python:3.12-slim AS runtime
-ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 ENVIRONMENT=production
 COPY --from=deps /opt/venv /opt/venv
 WORKDIR /app
 RUN useradd --create-home --uid 10001 agent && chown agent:agent /app
 COPY app/ app/
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
-RUN playwright install --with-deps chromium && chmod -R a+rX /opt/browsers && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && playwright install --with-deps chromium && chmod -R a+rX /opt/browsers && rm -rf /var/lib/apt/lists/*
 USER agent
 CMD ["python","-m","app.workers.autofill_worker"]

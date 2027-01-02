@@ -52,6 +52,8 @@ async def test_workspace_boundary(monkeypatch):
         engine = create_async_engine(os.environ["TEST_WORKSPACE_URL_" + owner])
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.dependency_overrides[get_db] = make_dependency(sessions)
+        monkeypatch.setattr(workspace, "AsyncSessionLocal", sessions)
+        assert await workspace.db_ready()
         try:
             async with sessions() as db:
                 job = Job(

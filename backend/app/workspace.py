@@ -17,7 +17,7 @@ async def db_ready():
         async with AsyncSessionLocal() as db:
             revision = await db.scalar(text("SELECT version_num FROM alembic_version"))
             await db.execute(text("SELECT id FROM autofill_sessions LIMIT 0"))
-            return revision == "0004_profiles"
+            return revision == "0005_job_scrape_time"
     except (SQLAlchemyError, OSError, TimeoutError):
         return False
 

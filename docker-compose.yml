@@ -1,52 +1,47 @@
+x-workspace: &workspace
+  DATABASE_URL: postgresql+asyncpg://job_agent:${POSTGRES_PASSWORD:?provide a random alphanumeric value}@db:5432/job_agent
+  ENVIRONMENT: development
+  DRY_RUN: "true"
+  AUTOFILL_HEADLESS: "true"
+  AUTOFILL_API_BASE_URL: http://backend:8000
+  FRONTEND_URL: http://localhost:3000
 services:
   db:
     image: postgres:16-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_USER: job_agent
-      POSTGRES_PASSWORD: job_agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: job_agent
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U job_agent -d job_agent"]
+      test: ["CMD", "pg_isready", "-U", "job_agent"]
       interval: 5s
       timeout: 5s
-      retries: 10
-
+      retries: 20
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile.backend
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://job_agent:job_agent@db:5432/job_agent
-      AUTOFILL_API_BASE_URL: http://backend:8000
-      FRONTEND_URL: http://localhost:3000
-    ports:
-      - "8000:8000"
+    environment: *workspace
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
-
+    command: sh -ec "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)"]
+      retries: 25
+      interval: 5s
+      timeout: 5s
   worker:
+    profiles: [worker]
     build:
       context: ./backend
       dockerfile: Dockerfile.worker
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://job_agent:job_agent@db:5432/job_agent
-      AUTOFILL_API_BASE_URL: http://backend:8000
-      FRONTEND_URL: http://localhost:3000
-      AUTOFILL_HEADLESS: "false"
+    environment: *workspace
     depends_on:
       backend:
-        condition: service_started
-
+        condition: service_healthy
 volumes:
   postgres_data:

@@ -19,6 +19,19 @@ permissions:
 jobs:
   backend:
     name: Backend Lint/Test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 4s --health-retries 20
+    env:
+      PGPASSWORD: ${{ github.run_id }}
+      TEST_WORKER_DATABASE_URL: postgresql+asyncpg://postgres:${{ github.run_id }}@localhost/postgres
+      TEST_WORKSPACE_URL_A: postgresql+asyncpg://postgres:${{ github.run_id }}@localhost/test_a
+      TEST_WORKSPACE_URL_B: postgresql+asyncpg://postgres:${{ github.run_id }}@localhost/test_b
+      TEST_SCORER_DATABASE_URL: postgresql://postgres:${{ github.run_id }}@localhost/scorer
     runs-on: ubuntu-latest
 
     defaults:
@@ -45,6 +58,17 @@ jobs:
         run: |
           ruff check app tests
 
+      - name: Apply migrations in separate workspaces
+        run: |
+          for db in test_a test_b scorer; do createdb -h localhost -U postgres "$db"; done
+          DATABASE_URL="$TEST_WORKSPACE_URL_A" python -m alembic upgrade head
+          DATABASE_URL="$TEST_WORKSPACE_URL_B" python -m alembic upgrade head
+      - name: Verify scoring release
+        run: |
+          pip install -r ../hosted/requirements.txt
+          python ../build_hosted.py "$RUNNER_TEMP/release"
+          cp ../hosted/test_score.py "$RUNNER_TEMP/release/"
+          (cd "$RUNNER_TEMP/release" && python -m pytest -q test_score.py)
       - name: Pytest
         run: |
           pytest -q
@@ -71,6 +95,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - run: cd .. && node test_demo.mjs
       - name: ESLint
         run: npm run lint
 
@@ -80,7 +105,7 @@ jobs:
   docker:
     name: Build Docker Images
     runs-on: ubuntu-latest
-    needs: backend
+    needs: [backend, frontend]
 
     steps:
       - name: Checkout

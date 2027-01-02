@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.db.session import AsyncSessionLocal
 from app.models import AutofillSession
 from app.services.autofill_engine import AutofillEngine, AutofillState
+from app.workspace import db_ready
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -54,6 +55,9 @@ async def main() -> None:
     logger.info("Autofill worker started.")
 
     while True:
+        if not await db_ready():
+            await asyncio.sleep(5)
+            continue
         processed = await process_pending_session()
 
         if not processed:

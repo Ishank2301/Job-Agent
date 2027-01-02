@@ -277,3 +277,11 @@ PRs welcome — please run the linters and tests first, and read [docs/SECURITY.
 ## License
 
 Copyright © 2026 Ishank. All rights reserved. The software is provided "as is" — you are responsible for how you use automation, and for complying with the terms of the platforms you interact with.
+
+## Phase 2 operations
+
+Run `docker compose up --build --wait backend` with POSTGRES_PASSWORD set to a random alphanumeric value. The loopback-only stack is for local development. Opt into the headless worker with `docker compose --profile worker up -d --build worker`. Readiness and worker polling require the migrated PostgreSQL revision. Run interactive autofill only on a private authorized device.
+
+Keep the public Vercel deployment limited to the scoring artifact. For private accounts use one isolated Railway API, worker and PostgreSQL database per owner and environment. Set ENVIRONMENT=production and exact CORS_ORIGINS, DATABASE_URL, OAUTH_INTROSPECTION_URL (HTTPS), OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_AUDIENCE and WORKSPACE_OWNER_SUB on the server. Supply the matching OAuth bearer token per request. The provider must return active, aud and sub. Never reuse one database for different subjects. Keep mail in dry-run mode and do not expose the local development profile.
+
+CI migrates two empty databases and checks both owners against saved applications and resumes. Restore API and worker using the same prior Git SHA from GHCR only while the migration remains backward compatible. Retain a database backup before a migration and check /ready before enabling traffic.

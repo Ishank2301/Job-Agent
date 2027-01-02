@@ -6,6 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DRY_RUN: bool = True
+    OAUTH_INTROSPECTION_URL: str = ""
+    OAUTH_CLIENT_ID: str = ""
+    OAUTH_CLIENT_SECRET: str = ""
+    OAUTH_AUDIENCE: str = ""
+    WORKSPACE_OWNER_SUB: str = ""
 
     DATABASE_URL: str = (
         "postgresql+asyncpg://job_agent:job_agent@localhost:5432/job_agent"

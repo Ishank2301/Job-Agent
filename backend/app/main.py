@@ -4,6 +4,7 @@ import sentry_sdk
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -23,6 +24,7 @@ from app.api import (
     settings,
 )
 from app.core.config import settings as app_settings
+from app.workspace import db_ready, owner_only
 
 if app_settings.SENTRY_DSN:
     sentry_sdk.init(
@@ -83,6 +85,16 @@ async def security_headers(request: Request, call_next):
             "max-age=63072000; includeSubDomains",
         )
     return response
+
+
+app.middleware("http")(owner_only)
+
+
+@app.get("/ready")
+async def ready():
+    if not await db_ready():
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready"}
 
 
 @app.get("/health")
